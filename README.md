@@ -39,11 +39,11 @@ OriginSign Server 在 HTTPS 链路中接收验签请求，同时会访问 Keyles
 | 变量 | 默认值 | 作用 |
 | --- | --- | --- |
 | `GATEWAY_BIND_IP` | `127.0.0.1` | 网关在宿主机上监听的 IPv4 地址。默认仅本机可访问，跨机访问时填写宿主机的内网 IPv4。 |
-| `GATEWAY_PORT` | `18081` | 网关在宿主机上监听的 TCP 端口。安装器会用这个端口生成 `REKOR_URL`、`FULCIO_URL`、`ISSUER_URL` 等接入配置。 |
+| `GATEWAY_PORT` | `18080` | 网关在宿主机上监听的 TCP 端口。安装器会用这个端口生成 `REKOR_URL`、`FULCIO_URL`、`ISSUER_URL` 等接入配置。 |
 
 `deploy-env.sh` 用 `kubectl port-forward` 将这个入口转发到集群内 Kourier 网关的 `80` 端口。所有 Keyless 服务共用同一个宿主机入口，Kourier 根据请求的域名选择服务。
 
-如果 CLI、Server 和测试都在这台机器运行，使用默认入口 `127.0.0.1:18081`。
+如果 CLI、Server 和测试都在这台机器运行，使用默认入口 `127.0.0.1:18080`。
 
 ```bash
 bash originsign-keylessenv/deploy-env.sh
@@ -86,13 +86,13 @@ export no_proxy="${no_proxy:+$no_proxy,}.svc"
 **服务变量**。在同一台访问机器上，打开准备运行 CLI、Server 或测试的终端，执行安装器打印的 `export` 命令。另一个终端或由系统服务启动的程序需要在它自己的启动环境中设置。默认端口的完整示例如下。
 
 ```bash
-export REKOR_URL=http://rekor.rekor-system.svc:18081
-export FULCIO_URL=http://fulcio.fulcio-system.svc:18081
-export FULCIO_GRPC_URL=fulcio-grpc.fulcio-system.svc:18081
-export ISSUER_URL=http://gettoken.default.svc:18081
-export TUF_MIRROR=http://tuf.tuf-system.svc:18081
-export TSA_URL=http://tsa.tsa-system.svc:18081
-export CTLOG_URL=http://ctlog.ctlog-system.svc:18081
+export REKOR_URL=http://rekor.rekor-system.svc:18080
+export FULCIO_URL=http://fulcio.fulcio-system.svc:18080
+export FULCIO_GRPC_URL=fulcio-grpc.fulcio-system.svc:18080
+export ISSUER_URL=http://gettoken.default.svc:18080
+export TUF_MIRROR=http://tuf.tuf-system.svc:18080
+export TSA_URL=http://tsa.tsa-system.svc:18080
+export CTLOG_URL=http://ctlog.ctlog-system.svc:18080
 ```
 
 首次配置可全量导出。HTTPS 验签启动脚本需要 `FULCIO_URL`、`REKOR_URL`、`TUF_MIRROR` 和下面的 `ROOT_JSON`、`TUF_ROOT`。镜像签名用 `ISSUER_URL` 获取令牌，`TSA_URL` 和 `CTLOG_URL` 用于冒烟测试。`FULCIO_GRPC_URL` 供独立 gRPC 工具使用，当前 OriginSign 使用 Fulcio HTTP。
