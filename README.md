@@ -14,7 +14,7 @@ originsign-keylessenv/
 └── trillian-storage.yaml  Trillian 数据卷
 ```
 
-安装产物保存在 `_store/keyless/sigstore/`，包括下载的清单、`kubeconfig`、`root.json` 和转发日志。可用 `ORIGINSIGN_STORE` 指定其他产物目录。OriginSign CLI 和 Server 的构建、启动脚本在 `originsign-client/scripts/`。
+安装产物保存在 `_store/keyless/sigstore/`，包括下载的清单、`kubeconfig`、`root.json`、`endpoints.env` 和转发日志。可用 `ORIGINSIGN_STORE` 指定其他产物目录。OriginSign CLI 和 Server 的构建、启动脚本在 `originsign-client/scripts/`。
 
 ## 确认机器角色
 
@@ -83,7 +83,7 @@ export NO_PROXY="${NO_PROXY:+$NO_PROXY,}.svc"
 export no_proxy="${no_proxy:+$no_proxy,}.svc"
 ```
 
-**服务变量**。在同一台访问机器上，打开准备运行 CLI、Server 或测试的终端，执行安装器打印的 `export` 命令。另一个终端或由系统服务启动的程序需要在它自己的启动环境中设置。默认端口的完整示例如下。
+**服务变量**。用部署账号在 Boot Lab 根目录的 Bash 终端执行 `source "${ORIGINSIGN_STORE:-$PWD/_store}/keyless/sigstore/endpoints.env"`，加载端点、TUF 路径和代理例外。`endpoints.env` 和 `root.json` 默认只允许部署账号读写。若 CLI 或 Server 由其他账号运行，按下文配置其可读的信任根和本地环境。默认端口的完整示例如下。
 
 ```bash
 export REKOR_URL=http://rekor.rekor-system.svc:18080
@@ -107,11 +107,11 @@ scp user@192.168.50.10:/path/to/_store/keyless/sigstore/root.json "$HOME/.origin
 export ROOT_JSON="$HOME/.originsign/keyless/root.json"
 ```
 
-`ROOT_JSON` 指向初始信任根文件。`originsign init` 要求显式传入 `--root "$ROOT_JSON"` 和 `--mirror "$TUF_MIRROR"`。当前工作区的 Server 读取 `ROOT_JSON`，省略时默认读取 `/root/root.json`。
+`ROOT_JSON` 指向初始信任根文件。`originsign init` 要求显式传入 `--root "$ROOT_JSON"` 和 `--mirror "$TUF_MIRROR"`。
 
-`TUF_ROOT` 指向运行账号可读写的 TUF 缓存目录，存放镜像地址、元数据和信任材料。安装器按信任根指纹推荐路径，初始化时会创建目录。配置实验后端时，先导出这个变量，再用 `originsign init --mirror "$TUF_MIRROR" --root "$ROOT_JSON" --root-cache-dir "$TUF_ROOT"` 初始化。执行签名或验签时保持 `TUF_ROOT` 指向同一目录。
+`TUF_ROOT` 指向运行账号可读写的 TUF 缓存目录，存放 TUF 镜像地址、元数据和信任材料。`endpoints.env` 根据加载它的 Bash 终端的 `$HOME` 和信任根指纹设置路径。普通用户运行 CLI 时，先用 `originsign init --mirror "$TUF_MIRROR" --root "$ROOT_JSON" --root-cache-dir "$TUF_ROOT"` 初始化，此后的签名和验签沿用同一个 `TUF_ROOT`。以 `sudo` 构建镜像时，用同一组信任根和镜像地址，为 root 初始化独立缓存。[镜像签名命令](../RISC-V-KEYLESS.md#4-构建-openeuler-镜像并签名)
 
-省略 `--root-cache-dir` 时，`originsign init` 默认写入 `$HOME/.originsign/root`，即使 Shell 已导出 `TUF_ROOT`。后续 CLI 进程若未导出 `TUF_ROOT`，Sigstore 库会读取 `$HOME/.sigstore/root` 并可能使用公共 Sigstore 镜像。当前工作区的 Server 启动时自行初始化，直接运行 Server 且省略 `TUF_ROOT` 时使用 `$HOME/.originsign/root`。项目提供的 Server 启动脚本要求显式设置这两个变量。
+省略 `--root-cache-dir` 时，`originsign init` 默认写入 `$HOME/.originsign/root`，即使 Shell 已导出 `TUF_ROOT`。后续 CLI 进程若未导出 `TUF_ROOT`，Sigstore 库会读取 `$HOME/.sigstore/root` 并可能使用公共 Sigstore 镜像。Boot Lab 的 Server 启动脚本要求设置 `TUF_MIRROR`、`ROOT_JSON` 和 `TUF_ROOT`。支持这些变量的 Server 在开启监听前自行初始化，无须提前运行 `originsign init`。从当前 Boot Lab 的 Client 源码重新构建 Server，以获得此支持。[Server 启动命令](../README.md#启动-https-验签)
 
 Secure Boot 客机使用单独分发的 HTTPS CA。
 

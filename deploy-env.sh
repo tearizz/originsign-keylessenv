@@ -90,8 +90,24 @@ prepare_manifests() {
 print_client_config() {
   local tuf=tuf.tuf-system.svc fulcio=fulcio.fulcio-system.svc grpc=fulcio-grpc.fulcio-system.svc
   local rekor=rekor.rekor-system.svc ctlog=ctlog.ctlog-system.svc tsa=tsa.tsa-system.svc issuer=gettoken.default.svc
-  local digest
+  local digest host
+  local -a endpoints=(
+    REKOR_URL "http://$rekor:$port"
+    FULCIO_URL "http://$fulcio:$port"
+    FULCIO_GRPC_URL "$grpc:$port"
+    ISSUER_URL "http://$issuer:$port"
+    TUF_MIRROR "http://$tuf:$port"
+    TSA_URL "http://$tsa:$port"
+    CTLOG_URL "http://$ctlog:$port"
+  )
   digest=$(sha256sum < "$STATE/root.json")
+  {
+    printf 'export %s=%q\n' "${endpoints[@]}" ROOT_JSON "$STATE/root.json"
+    printf 'export TUF_ROOT="${HOME}/.originsign/%s/tuf-cache-%s"\n' "$CLUSTER_NAME" "${digest:0:12}"
+    printf '%s\n' 'export NO_PROXY="${NO_PROXY:+$NO_PROXY,}.svc"' \
+      'export no_proxy="${no_proxy:+$no_proxy,}.svc"'
+  } > "$STATE/endpoints.env.tmp"
+  mv -fT "$STATE/endpoints.env.tmp" "$STATE/endpoints.env"
   log "Keyless 网关正在监听 $bind_ip:$port"
   if [[ "$bind_ip" == 127.* ]]; then
     printf '当前入口仅供本机使用。需要跨机访问时，先运行 clean-all.sh，再以 GATEWAY_BIND_IP 为宿主机内网 IPv4 重新安装。\n'
@@ -101,21 +117,13 @@ print_client_config() {
   printf '\n下列步骤在直接访问 Keyless 的机器上执行，例如 CLI 签名机、OriginSign Server 所在机器或运行冒烟测试的机器。仅部署 Keyless 的宿主机和只调用 HTTPS 验签的客机可跳过。\n'
   printf '\n1. 用 sudoedit /etc/hosts 编辑访问机器的文件。更新同名旧记录，每行只写 IP 和域名。\n'
   printf '   下列 IP 适用于直连。通过转发访问时，请填写访问机器可达的入口 IP。\n\n'
-  local host
   for host in "$tuf" "$fulcio" "$grpc" "$rekor" "$ctlog" "$tsa" "$issuer"; do
     printf '%s %s\n' "$bind_ip" "$host"
   done
   printf '\n用 getent hosts %s 确认解析结果。使用 HTTP 代理时，请将 .svc 加入 NO_PROXY 和 no_proxy。\n' "$issuer"
 
-  printf '\n2. 在运行 CLI、OriginSign Server 或冒烟测试的 Shell 中执行这些设置。若入口端口不同，请相应调整。\n'
-  printf 'export %s=%s\n' \
-    REKOR_URL "http://$rekor:$port" \
-    FULCIO_URL "http://$fulcio:$port" \
-    FULCIO_GRPC_URL "$grpc:$port" \
-    ISSUER_URL "http://$issuer:$port" \
-    TUF_MIRROR "http://$tuf:$port" \
-    TSA_URL "http://$tsa:$port" \
-    CTLOG_URL "http://$ctlog:$port"
+  printf '\n2. 同机可以直接在 Bash 中运行 source %q 。跨机请手动设置以下变量。\n' "$STATE/endpoints.env"
+  printf 'export %s=%q\n' "${endpoints[@]}"
   printf '\n3. 使用本次部署导出的 TUF 根。\n'
   printf 'root.json: %s\nSHA-256: %s\n' "$STATE/root.json" "${digest%% *}"
   printf '同机且文件可读时可直接使用下面的路径。跨机时通过可信渠道复制 root.json，核对 SHA-256，并将 ROOT_JSON 改为访问机器上的文件路径。\n'
